@@ -49,7 +49,8 @@ Tested on an iPhone 18 Pro Max (A20 Pro, 12 GB) with the Steam build v1.143476, 
 | Thermals | Reaches the "fair" state after about 7 minutes at 120 fps (no throttling). 90 fps is a one-setting change. |
 | Input | MFi/Bluetooth/USB-C controllers via the game's SDL path, plus an on-screen gamepad fallback |
 | Audio | FMOD (the game's own macOS build) through a HAL emulation layer on RemoteIO |
-| Not working | Steam/Epic online features: achievements, cloud saves (the stubs report the services as unavailable, so saves are local) |
+| Cloud saves | Steam Cloud, synced before play and when you leave the app (see [Steam Cloud saves](#steam-cloud-saves)) |
+| Not working | Steam/Epic online features other than cloud saves, such as achievements |
 | Known issue | 0.2–0.4 s hitches when a new room streams its assets |
 
 ## Requirements
@@ -82,6 +83,22 @@ the pushed content, and you'd have to push it again. `sync_content.py` only send
 for example after a Steam update.
 
 After the first launch you can start the game from its home-screen icon like any other app.
+
+## Steam Cloud saves
+
+Sign the app in once, with a QR code you approve in the Steam Mobile app:
+
+```sh
+tools/steam_sign_in.py
+```
+
+The app then syncs your saves the way Steam does on a computer. At start, if only Steam Cloud changed
+since the last sync (for example after playing on a PC), its saves are downloaded; if only the phone
+changed, its saves are uploaded; if both changed, it asks which to keep. When you leave the app, saves
+changed on the phone are uploaded. Offline, the game starts with the saves on the phone, and the next
+start with a connection catches up. Whatever a sync replaces is copied first to
+`Documents/Cloud Save Backups` in the app's container. Saves made on Windows and Mac load as they are.
+`-HadesCloudSync NO` turns syncing off.
 
 ## Configuration
 

@@ -55,6 +55,8 @@ HadesCloudAction HadesCloudDecide(NSArray<HadesCloudFile *> *local, NSArray<Hade
 - (nullable NSData *)read:(NSString *)cloudName;
 /// Writes a file under its cloud name, with the cloud's timestamp as its modification date.
 - (BOOL)write:(NSData *)data name:(NSString *)cloudName timestamp:(uint64_t)timestamp error:(NSError **)error;
+/// Deletes a save file by its cloud name.
+- (BOOL)remove:(NSString *)cloudName error:(NSError **)error;
 /// Copies every syncing file here into `backupFolder`. Returns NO when one could not be copied.
 - (BOOL)backUpTo:(NSString *)backupFolder error:(NSError **)error;
 @end

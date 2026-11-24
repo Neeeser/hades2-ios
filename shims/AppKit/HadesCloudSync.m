@@ -81,6 +81,12 @@ static NSDictionary *LoadSignIn(void)
 
 static HadesSteamConnection *Connect(NSTimeInterval timeout, NSError **error)
 {
+    // For testing the offline path without turning off the phone's network: -HadesCloudSimulateOffline YES.
+    if ([NSUserDefaults.standardUserDefaults boolForKey:@"HadesCloudSimulateOffline"]) {
+        if (error) *error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet
+                                            userInfo:@{NSLocalizedDescriptionKey: @"offline (simulated)"}];
+        return nil;
+    }
     NSDictionary *signIn = LoadSignIn();
     if (!signIn) {
         if (error) *error = [NSError errorWithDomain:@"HadesCloud" code:0 userInfo:@{NSLocalizedDescriptionKey: @"not signed in to Steam"}];
@@ -116,7 +122,12 @@ static BOOL Download(HadesSteamConnection *steam, HadesSaveFolder *saves, NSArra
     }
     for (HadesCloudFile *f in cloud)
         if (![saves write:fetched[f.name] name:f.name timestamp:f.timestamp error:error]) return NO;
-    SHIM_LOG("cloud: downloaded %lu saves", (unsigned long)cloud.count);
+    // As Steam does: a save Steam Cloud no longer has (a slot deleted elsewhere) goes here too. It is in the backup above.
+    NSSet *keep = [NSSet setWithArray:[cloud valueForKey:@"name"]];
+    NSUInteger removed = 0;
+    for (HadesCloudFile *f in [saves list])
+        if (![keep containsObject:f.name] && [saves remove:f.name error:error]) removed++;
+    SHIM_LOG("cloud: downloaded %lu saves, removed %lu the cloud no longer has", (unsigned long)cloud.count, (unsigned long)removed);
     return Remember(steam, saves);
 }
 

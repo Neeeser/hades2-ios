@@ -528,6 +528,13 @@ HadesCloudAction HadesCloudDecide(NSArray<HadesCloudFile *> *local, NSArray<Hade
     return YES;
 }
 
+- (BOOL)remove:(NSString *)cloudName error:(NSError **)error
+{
+    NSString *file = [self fileName:cloudName];
+    if (!file || ![self syncs:cloudName]) { if (error) *error = CloudError(7, @"Not a save file."); return NO; }
+    return [NSFileManager.defaultManager removeItemAtPath:[self.folder stringByAppendingPathComponent:file] error:error];
+}
+
 - (BOOL)backUpTo:(NSString *)backupFolder error:(NSError **)error
 {
     if (![NSFileManager.defaultManager createDirectoryAtPath:backupFolder withIntermediateDirectories:YES attributes:nil error:error]) return NO;
