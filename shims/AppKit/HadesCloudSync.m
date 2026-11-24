@@ -231,6 +231,45 @@ void HadesCloudSyncBeforeGame(UIViewController *root, void (^start)(void))
     });
 }
 
+/// Uploads the saves here if only they changed since the last sync. Anything else (offline, Steam Cloud changed too) waits for the
+/// next start, which downloads or asks. Returns what happened, for the log. Blocks; call it off the main thread.
+static NSString *UploadIfOnlyHereChanged(NSTimeInterval timeout)
+{
+    HadesSaveFolder *saves = Saves();
+    NSError *error = nil;
+    HadesSteamConnection *steam = Connect(timeout, &error);
+    if (!steam) return [@"offline, uploads at the next start: " stringByAppendingString:error.localizedDescription];
+    NSString *outcome = @"nothing changed here";
+    NSArray *local = [saves list];
+    NSArray *cloud = SyncingCloudFiles(steam, saves, &error);
+    HadesSyncRecord *record = [HadesSyncRecord loadFrom:RecordPath()];
+    if (!cloud) outcome = [@"skipped: " stringByAppendingString:error.localizedDescription];
+    else if (HadesCloudDecide(local, cloud, record.local, record.cloud) == HadesCloudActionUpload)
+        outcome = Upload(steam, saves, local, cloud, &error) ? @"uploaded" : [@"upload failed: " stringByAppendingString:error.localizedDescription];
+    [steam close];
+    return outcome;
+}
+
+extern UIViewController *HadesRootViewController;
+
+void HadesCloudSyncBeforeExit(void)
+{
+    if (!Enabled() || !LoadSignIn()) return;
+    // Over the game's own view, which covers the root view's subviews.
+    UIView *status = ShowStatus(HadesRootViewController, @"Sending your saves to Steam Cloud…");
+    UIWindow *window = HadesRootViewController.view.window;
+    if (window) { status.frame = window.bounds; [window addSubview:status]; }
+    status.backgroundColor = UIColor.blackColor;
+    __block _Atomic BOOL done = NO;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        SHIM_LOG("cloud: on quit: %s", UploadIfOnlyHereChanged(15).UTF8String);
+        done = YES;
+    });
+    // The game calls this on the main thread; running the loop keeps the status drawn while the upload works.
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20];
+    while (!done && deadline.timeIntervalSinceNow > 0) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, false);
+}
+
 void HadesCloudSyncOnBackground(void)
 {
     if (!Enabled() || !LoadSignIn()) return;
@@ -243,22 +282,7 @@ void HadesCloudSyncOnBackground(void)
         task = UIBackgroundTaskInvalid;
     }];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        HadesSaveFolder *saves = Saves();
-        NSError *error = nil;
-        NSString *outcome = @"nothing changed here";
-        HadesSteamConnection *steam = Connect(10, &error);
-        if (!steam) outcome = [@"offline, uploads at the next start: " stringByAppendingString:error.localizedDescription];
-        else {
-            NSArray *local = [saves list];
-            NSArray *cloud = SyncingCloudFiles(steam, saves, &error);
-            HadesSyncRecord *record = [HadesSyncRecord loadFrom:RecordPath()];
-            // Only an upload happens here; a download or a question waits for the next start.
-            if (cloud && HadesCloudDecide(local, cloud, record.local, record.cloud) == HadesCloudActionUpload)
-                outcome = Upload(steam, saves, local, cloud, &error) ? @"uploaded" : [@"upload failed: " stringByAppendingString:error.localizedDescription];
-            else if (!cloud) outcome = [@"skipped: " stringByAppendingString:error.localizedDescription];
-            [steam close];
-        }
-        SHIM_LOG("cloud: on leaving: %s", outcome.UTF8String);
+        SHIM_LOG("cloud: on leaving: %s", UploadIfOnlyHereChanged(10).UTF8String);
         running = NO;
         dispatch_async(dispatch_get_main_queue(), ^{
             if (task != UIBackgroundTaskInvalid) [UIApplication.sharedApplication endBackgroundTask:task];

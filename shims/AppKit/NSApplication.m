@@ -6,6 +6,8 @@
 #import <objc/runtime.h>
 #import "AppKitShim.h"
 
+void HadesCloudSyncBeforeExit(void);  // HadesCloudSync.m
+
 id NSApp;
 UIViewController *HadesRootViewController;
 BOOL HadesAppInBackground;
@@ -59,6 +61,7 @@ HADES_CATCH_ALL
 {
     SHIM_LOG("NSApp terminate:");
     CallDelegate(@selector(applicationWillTerminate:), NSApplicationWillTerminateNotification);
+    HadesCloudSyncBeforeExit();  // the game has written its saves; Steam would sync them now
     exit(0);
 }
 @end
@@ -166,6 +169,7 @@ static BOOL gGameStarted;
     CallDelegate(@selector(applicationWillFinishLaunching:), @"NSApplicationWillFinishLaunchingNotification");
     CallDelegate(@selector(applicationDidFinishLaunching:), @"NSApplicationDidFinishLaunchingNotification");
     SHIM_LOG("game loop returned; exiting");
+    HadesCloudSyncBeforeExit();
     exit(0);
 }
 
