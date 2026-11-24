@@ -102,16 +102,18 @@ start with a connection catches up. Whatever a sync replaces is copied first to
 
 ## Configuration
 
-These settings are standard iOS user defaults. Pass them as launch arguments for one run,
-e.g. `tools/run.sh -- -HadesTargetFPS 90`.
+These settings are standard iOS user defaults. The common ones are in the iPhone Settings app under
+Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -- -HadesFrameRate 90`.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `HadesTargetFPS` | `120` | Display refresh the app asks ProMotion for (e.g. `90` or `60` to run cooler) |
+| `HadesFrameRate` | `60` | Frame rate, paced evenly: `120`, `90`, `60`, `40`, `30`, or `0` for variable (up to the display's maximum) |
+| `HadesUpscaler` | `metalfx` | `metalfx` upscales a lower render resolution with MetalFX; `standard` lets Core Animation stretch it |
+| `HadesBatteryMode` | `YES` | Drops to 60 fps in Low Power Mode or when iOS rates the device hot |
 | `HadesAssetSet` | `1080p` | `720p` uses the game's low-memory asset set (~1 GB less RAM) |
 | `HadesSafeArea` | `YES` | Keep the picture inside the horizontal safe area (`NO` = edge to edge, corners clip the HUD) |
 | `HadesTouchControls` | `auto` | On-screen gamepad: `auto` (only while no controller is connected), `on`, `off` |
-| `HadesRenderScale` | screen scale | Render below native resolution (e.g. `2.0`) |
+| `HadesRenderScale` | `2.0` | Render scale: `3` is native on a 3× screen; `2.5`, `2.0`, `1.5` render fewer pixels |
 | `HadesWorkingSetMB` | `3072` | GPU memory budget reported to the game |
 | `HadesVerbose` | `NO` | Trace Metal heap/audio calls in the log |
 

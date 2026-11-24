@@ -31,8 +31,8 @@ lib() {
   echo "  $file"
 }
 
-fw AppKit 45.0.0 AppKit/CatchAll.m AppKit/NSApplication.m AppKit/NSWindowView.m AppKit/NSMisc.m AppKit/HadesPatches.m AppKit/Telemetry.m AppKit/TouchControls.m AppKit/HadesCloudCore.m AppKit/HadesCloudSync.m \
-   -- -framework UIKit -framework Metal -framework QuartzCore -framework GameController -framework Security -lz \
+fw AppKit 45.0.0 AppKit/CatchAll.m AppKit/NSApplication.m AppKit/NSWindowView.m AppKit/NSMisc.m AppKit/HadesPatches.m AppKit/Telemetry.m AppKit/TouchControls.m AppKit/HadesCloudCore.m AppKit/HadesCloudSync.m AppKit/HadesDisplay.m \
+   -- -framework UIKit -framework Metal -framework QuartzCore -framework GameController -framework Security -framework MetalFX -lz \
       -I"$ROOT/third_party/SDL2-2.32.10/include" "$OUT/SDL2.framework/SDL2"
 fw CoreGraphicsMac 64.0.0 CoreGraphicsMac/CoreGraphicsMac.m -- -Wl,-reexport_framework,CoreGraphics -framework UIKit -framework Metal
 fw CoreServicesMac 1.0.0 CoreServicesMac/CoreServicesMac.m -- -Wl,-reexport_framework,CoreServices -framework UIKit

@@ -282,7 +282,15 @@ void HadesCloudSyncOnBackground(void)
         task = UIBackgroundTaskInvalid;
     }];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        SHIM_LOG("cloud: on leaving: %s", UploadIfOnlyHereChanged(10).UTF8String);
+        NSString *outcome = UploadIfOnlyHereChanged(10);
+        // Going to the background can drop the first connection ("Socket is not connected"); one more try
+        // fits in the time iOS gives. Anything still pending goes up at quit or the next start.
+        if ([outcome hasPrefix:@"offline"] || [outcome hasPrefix:@"upload failed"] || [outcome hasPrefix:@"skipped"]) {
+            SHIM_LOG("cloud: on leaving: %s; trying once more", outcome.UTF8String);
+            [NSThread sleepForTimeInterval:2];
+            outcome = UploadIfOnlyHereChanged(10);
+        }
+        SHIM_LOG("cloud: on leaving: %s", outcome.UTF8String);
         running = NO;
         dispatch_async(dispatch_get_main_queue(), ^{
             if (task != UIBackgroundTaskInvalid) [UIApplication.sharedApplication endBackgroundTask:task];

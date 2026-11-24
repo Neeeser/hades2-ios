@@ -49,6 +49,10 @@ static void StartTee(void)
 
 #pragma mark - Frame pacing
 
+extern _Atomic unsigned long long HadesHeapTicks, HadesHeapCount, HadesHeapBytes;   // HadesPatches.m
+NSInteger HadesDisplayCap(void);                                                    // HadesDisplay.m
+const char *HadesDisplayUpscaler(void);
+
 static IMP sNextDrawable;
 static uint64_t sLastFrame, sWindowStart, sWorst, sBlocked;
 static unsigned sFrames;
@@ -69,9 +73,15 @@ static void *LayerNextDrawable(id self, SEL _cmd)
         task_vm_info_data_t vm;
         mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
         task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &n);
-        SHIM_LOG("perf: %.1f fps, worst frame %.1f ms, avg nextDrawable wait %.2f ms, footprint %llu MB, thermal %ld",
+        unsigned long long heaps = HadesHeapCount, heapTicks = HadesHeapTicks, heapBytes = HadesHeapBytes;
+        HadesHeapCount = 0; HadesHeapTicks = 0; HadesHeapBytes = 0;
+        NSInteger cap = HadesDisplayCap();
+        SHIM_LOG("perf: %.1f fps, worst frame %.1f ms, avg nextDrawable wait %.2f ms, footprint %llu MB, thermal %ld, "
+                 "target %s%ld, %s, heaps %llu (%llu MB, %.1f ms)",
                  sFrames * 1000.0 / windowMs, sWorst * sTicksToMs, sBlocked * sTicksToMs / MAX(sFrames, 1),
-                 vm.phys_footprint >> 20, (long)NSProcessInfo.processInfo.thermalState);
+                 vm.phys_footprint >> 20, (long)NSProcessInfo.processInfo.thermalState,
+                 cap > 0 ? "" : "variable ", cap > 0 ? (long)cap : (long)UIScreen.mainScreen.maximumFramesPerSecond,
+                 HadesDisplayUpscaler(), heaps, heapBytes >> 20, heapTicks * sTicksToMs);
         sFrames = 0; sWorst = 0; sBlocked = 0; sWindowStart = now;
     }
     void *d = ((void *(*)(id, SEL))sNextDrawable)(self, _cmd);

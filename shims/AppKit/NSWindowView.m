@@ -39,7 +39,9 @@ CGRect HadesScreenBoundsLandscape(void)
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     if (HadesRootViewController.view.window) {
         CGSize s = HadesGameAreaInRoot().size;
-        CGFloat scale = UIScreen.mainScreen.scale;
+        // The game's own Resolution setting (written from this by SyncSettings) must match the render scale,
+        // or the game resizes its drawable back to the screen's full size.
+        CGFloat scale = HadesBackingScale();
         [d setObject:NSStringFromCGSize(s) forKey:@"HadesGameAreaPt"];
         [d setObject:NSStringFromCGSize(CGSizeMake(s.width * scale, s.height * scale)) forKey:@"HadesGameAreaPx"];
         return CGRectMake(0, 0, s.width, s.height);

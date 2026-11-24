@@ -7,6 +7,7 @@
 #import "AppKitShim.h"
 
 void HadesCloudSyncBeforeExit(void);  // HadesCloudSync.m
+void HadesDisplayStart(void);         // HadesDisplay.m
 
 id NSApp;
 UIViewController *HadesRootViewController;
@@ -103,7 +104,6 @@ void HadesCloudSyncOnBackground(void);
 
 @interface HadesSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
-@property (nonatomic, strong) CADisplayLink *rateVote;
 @end
 
 static BOOL gGameStarted;
@@ -142,14 +142,8 @@ static BOOL gGameStarted;
     self.window.rootViewController = HadesRootViewController;
     [self.window makeKeyAndVisible];
     HadesInstallTouchControls(self.window);
-    // ProMotion keeps a Metal app at 60 Hz unless it asks for more. This display link does no work;
-    // it only votes for the frame rate (HadesTargetFPS, default 120), so nextDrawable paces at that rate.
-    NSInteger fps = [NSUserDefaults.standardUserDefaults integerForKey:@"HadesTargetFPS"];
-    if (fps <= 0) fps = 120;
-    self.rateVote = [CADisplayLink displayLinkWithTarget:self selector:@selector(rateVoteTick:)];
-    self.rateVote.preferredFrameRateRange = CAFrameRateRangeMake(MIN(fps, 80), fps, fps);
-    [self.rateVote addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
-    SHIM_LOG("display: requesting %ld Hz", (long)fps);
+    // The display rate, frame pacing and battery mode (HadesDisplay.m).
+    HadesDisplayStart();
     // Start the game from a run-loop timer (not a main-queue block) so its nested run-loop
     // pumping can still service the main dispatch queue. Same trick SDL uses on iOS.
     if (!gGameStarted) {
@@ -160,8 +154,6 @@ static BOOL gGameStarted;
         });
     }
 }
-
-- (void)rateVoteTick:(CADisplayLink *)link {}
 
 - (void)startGame
 {

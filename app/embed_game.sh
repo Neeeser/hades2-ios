@@ -14,6 +14,7 @@ rsync -a --delete --exclude '*.dSYM' "$ROOT/build/shims/" "$FW/"
 cp "$ROOT"/build/ported/*.dylib "$FW/"
 # Bundle bits the game reads from its own bundle (cursors, icons); Content lives in Documents.
 rsync -a "$ROOT/build/staging/Hades II.app/Contents/Resources/"*.cur "$APP/" 2>/dev/null || true
+rsync -a --delete "$SRCROOT/Settings.bundle" "$APP/"   # iPhone Settings > Hades II
 ID="${EXPANDED_CODE_SIGN_IDENTITY:--}"
 for f in "$FW"/*.dylib "$FW"/*.framework; do
   codesign --force --sign "$ID" --timestamp=none "$f"

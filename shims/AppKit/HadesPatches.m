@@ -7,6 +7,7 @@
 #import <mach-o/dyld.h>
 #import <sys/sysctl.h>
 #import <objc/runtime.h>
+#import <mach/mach_time.h>
 #import "AppKitShim.h"
 
 static void AddMethod(Class c, SEL sel, IMP imp, const char *types)
@@ -47,6 +48,10 @@ static MTLResourceOptions FixOptions(MTLResourceOptions o)
 static IMP sBufLen, sBufBytes, sBufNoCopy, sTexSetStorage, sTexSetOpts, sHeapSetStorage, sHeapBuf, sHeapBufOff;
 static IMP sSupportsFeatureSet, sNewHeap, sNewTex;
 
+// Heap creation, counted for the telemetry line: area loads create hundreds of heaps, and each asks iOS for
+// fresh, zero-filled memory.
+_Atomic unsigned long long HadesHeapTicks, HadesHeapCount, HadesHeapBytes;
+
 static void *DevNewHeap(id s, SEL c, MTLHeapDescriptor *d)
 {
     static _Atomic int count;
@@ -54,7 +59,12 @@ static void *DevNewHeap(id s, SEL c, MTLHeapDescriptor *d)
     SHIM_VLOG("metal: heap %.1f MB (storage %lu, type %ld)", d.size / 1048576.0, (unsigned long)d.storageMode, (long)d.type);
     if (HadesVerbose() && (n == 50 || n == 120))
         SHIM_LOG("metal: heap #%d created from:\n%s", n, [NSThread.callStackSymbols componentsJoinedByString:@"\n"].UTF8String);
-    return ((void * (*)(id, SEL, id))sNewHeap)(s, c, d);
+    uint64_t start = mach_absolute_time();
+    void *heap = ((void * (*)(id, SEL, id))sNewHeap)(s, c, d);
+    HadesHeapTicks += mach_absolute_time() - start;
+    HadesHeapCount++;
+    HadesHeapBytes += d.size;
+    return heap;
 }
 
 static void *DevNewTexture(id s, SEL c, MTLTextureDescriptor *d)
@@ -149,6 +159,8 @@ static void *LibNewFunction(id s, SEL c, NSString *name)
     return f;
 }
 
+void HadesDisplayPatchMetal(id<MTLDevice> device);   // HadesDisplay.m
+
 static void PatchMetal(void)
 {
     id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
@@ -190,6 +202,7 @@ static void PatchMetal(void)
 
     AddMethod(CAMetalLayer.class, @selector(setDisplaySyncEnabled:), (IMP)LayerSetDisplaySync, "v@:B");
     AddMethod(CAMetalLayer.class, @selector(displaySyncEnabled), (IMP)LayerDisplaySync, "B@:");
+    HadesDisplayPatchMetal(dev);
 }
 
 #pragma mark - Reported RAM
@@ -321,7 +334,12 @@ static void SyncSettings(void)
 {
     NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Supergiant Games/Hades II"];
     [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSString *px = [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPx"];
+    // The game area in points (cached by the last run) times the render scale, so a changed Resolution
+    // setting takes effect on this launch.
+    NSString *pt = [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPt"];
+    NSString *px = pt ? NSStringFromCGSize(CGSizeMake(round(CGSizeFromString(pt).width * HadesBackingScale()),
+                                                      round(CGSizeFromString(pt).height * HadesBackingScale())))
+                      : [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPx"];
     BOOL lowRes = HadesWantsLowResAssets();
     for (NSString *name in @[ @"GlobalSettingsmacOS.sjson", @"GlobalSettingsmacOS.sjson.bak" ]) {
         NSString *path = [dir stringByAppendingPathComponent:name];
