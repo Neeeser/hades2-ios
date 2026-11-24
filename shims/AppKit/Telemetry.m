@@ -51,6 +51,8 @@ static void StartTee(void)
 
 extern _Atomic unsigned long long HadesHeapTicks, HadesHeapCount, HadesHeapBytes;   // HadesPatches.m
 NSInteger HadesDisplayCap(void);                                                    // HadesDisplay.m
+void HadesProfilerNoteSlowFrame(uint64_t start, uint64_t end);                      // Profiler.m
+void HadesProfilerSetRenderThread(void);
 const char *HadesDisplayUpscaler(void);
 
 static IMP sNextDrawable;
@@ -61,9 +63,16 @@ static double sTicksToMs;
 static void *LayerNextDrawable(id self, SEL _cmd)
 {
     uint64_t now = mach_absolute_time();
+    HadesProfilerSetRenderThread();
+    if (sLastFrame && (now - sLastFrame) * sTicksToMs > 25) HadesProfilerNoteSlowFrame(sLastFrame, now);
     if (sLastFrame) {
         uint64_t dt = now - sLastFrame;
         if (dt > sWorst) sWorst = dt;
+        // HadesLongFrames: each frame over 25 ms with its time, to see whether the stalls come at a regular interval.
+        static int longFrames = -1;
+        if (longFrames < 0) longFrames = [NSUserDefaults.standardUserDefaults boolForKey:@"HadesLongFrames"];
+        if (longFrames && dt * sTicksToMs > 25)
+            SHIM_LOG("long frame: %.1f ms at %.3f s", dt * sTicksToMs, now * sTicksToMs / 1000.0);
     }
     sLastFrame = now;
     sFrames++;

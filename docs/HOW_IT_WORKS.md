@@ -169,6 +169,11 @@ Useful techniques along the way:
 - **Remaining hitches:** room transitions load several hundred MB of textures. The engine's Vulkan-style
   allocator (VMA) creates a Metal heap per allocation, but creating them is cheap (about 2 ms per
   hundred); the time goes to the loads themselves. `HadesAssetSet=720p` halves the data.
+- **Finding stalls:** `HadesProfile=YES` (`shims/AppKit/Profiler.m`) samples the main and render threads
+  and reports what they run inside slow frames. On the menu at 60 fps both threads spend most of each
+  frame waiting; the render thread's main work is copying texture updates.
+- **Foldables:** the game's resolution is set at launch from the size cached by the last run. When the
+  phone starts on the other screen, the current screen's size is used instead.
 
 ## 6. Content transfer
 

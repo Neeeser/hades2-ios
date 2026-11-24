@@ -116,6 +116,8 @@ Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -
 | `HadesRenderScale` | `2.0` | Render scale: `3` is native on a 3× screen; `2.5`, `2.0`, `1.5` render fewer pixels |
 | `HadesWorkingSetMB` | `3072` | GPU memory budget reported to the game |
 | `HadesVerbose` | `NO` | Trace Metal heap/audio calls in the log |
+| `HadesLongFrames` | `NO` | Log each frame over 25 ms with its time |
+| `HadesProfile` | `NO` | Sample the main and render threads every 1 ms and log, every 10 s, what they run during slow frames and normal ones |
 
 ## Tools
 

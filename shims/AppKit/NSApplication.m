@@ -8,6 +8,7 @@
 
 void HadesCloudSyncBeforeExit(void);  // HadesCloudSync.m
 void HadesDisplayStart(void);         // HadesDisplay.m
+void HadesProfilerStart(void);        // Profiler.m
 
 id NSApp;
 UIViewController *HadesRootViewController;
@@ -158,6 +159,7 @@ static BOOL gGameStarted;
 - (void)startGame
 {
     SHIM_LOG("starting game loop");
+    HadesProfilerStart();
     CallDelegate(@selector(applicationWillFinishLaunching:), @"NSApplicationWillFinishLaunchingNotification");
     CallDelegate(@selector(applicationDidFinishLaunching:), @"NSApplicationDidFinishLaunchingNotification");
     SHIM_LOG("game loop returned; exiting");

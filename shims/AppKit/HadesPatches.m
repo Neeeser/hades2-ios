@@ -337,9 +337,18 @@ static void SyncSettings(void)
     // The game area in points (cached by the last run) times the render scale, so a changed Resolution
     // setting takes effect on this launch.
     NSString *pt = [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPt"];
-    NSString *px = pt ? NSStringFromCGSize(CGSizeMake(round(CGSizeFromString(pt).width * HadesBackingScale()),
-                                                      round(CGSizeFromString(pt).height * HadesBackingScale())))
-                      : [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPx"];
+    NSString *px = nil;
+    if (pt) {
+        CGSize area = CGSizeFromString(pt);
+        // A foldable starts on whichever screen is lit; the cached size is from the last run's screen. When that
+        // was the other one (wider than this screen, or much narrower), use this screen's landscape size instead.
+        CGRect b = UIScreen.mainScreen.bounds;
+        CGSize screen = CGSizeMake(MAX(b.size.width, b.size.height), MIN(b.size.width, b.size.height));
+        if (area.width > screen.width + 1 || area.width < screen.width * 0.8) area = screen;
+        px = NSStringFromCGSize(CGSizeMake(round(area.width * HadesBackingScale()), round(area.height * HadesBackingScale())));
+    } else {
+        px = [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPx"];
+    }
     BOOL lowRes = HadesWantsLowResAssets();
     for (NSString *name in @[ @"GlobalSettingsmacOS.sjson", @"GlobalSettingsmacOS.sjson.bak" ]) {
         NSString *path = [dir stringByAppendingPathComponent:name];
