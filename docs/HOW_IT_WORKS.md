@@ -158,11 +158,17 @@ Useful techniques along the way:
   separately.
   - Result: about 3.7 GB on the menu and a 4.9 GB peak in combat, against a 6 GB limit (with the
     `increased-memory-limit` entitlement).
-- **Frame pacing:** 120 Hz is requested via a display link (`HadesTargetFPS`). On the menu, about
-  6.6 ms of each 8.3 ms frame is idle. In combat the average is about 116 fps, with dips while
-  rooms load.
-- **Remaining hitches:** room transitions stream textures through the engine's Vulkan-style
-  allocator (VMA), which creates a Metal heap per allocation. That's the next thing to look at.
+- **Frame pacing:** `shims/AppKit/HadesDisplay.m` votes the chosen rate (`HadesFrameRate`, default 60)
+  to ProMotion with a display link and presents each frame with `presentDrawable:afterMinimumDuration:`,
+  so frames are evenly spaced. At a 120 Hz target the game averaged about 108 fps on an iPhone Duo, and
+  each miss showed as a 16.7 ms or longer frame; it also reached the "serious" thermal state within a
+  few minutes.
+- **Resolution:** the game sizes its drawable from the backing scale (`HadesRenderScale`, default 2.0).
+  With `HadesUpscaler=metalfx` the game draws into its own texture and `MTLFXSpatialScaler` upscales it
+  into the full-size drawable when the frame is presented.
+- **Remaining hitches:** room transitions load several hundred MB of textures. The engine's Vulkan-style
+  allocator (VMA) creates a Metal heap per allocation, but creating them is cheap (about 2 ms per
+  hundred); the time goes to the loads themselves. `HadesAssetSet=720p` halves the data.
 
 ## 6. Content transfer
 

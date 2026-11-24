@@ -3,7 +3,7 @@
 #   tools/run.sh                         install + launch
 #   tools/run.sh --hud                   also enable the Metal performance HUD
 #   tools/run.sh --no-install
-#   tools/run.sh -- -HadesTargetFPS 90   pass settings (NSUserDefaults launch arguments)
+#   tools/run.sh -- -HadesFrameRate 90   pass settings (NSUserDefaults launch arguments)
 # Never uninstall the app: that deletes the pushed Content in its data container.
 set -euo pipefail
 source "${0:A:h}/env.sh"

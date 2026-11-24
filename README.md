@@ -63,7 +63,7 @@ Tested on an iPhone 18 Pro Max (A20 Pro, 12 GB) with the Steam build v1.143476, 
   not grant that entitlement.
 - An iPhone running iOS 26+ with Developer Mode on. Only the iPhone 18 Pro Max (12 GB, 6 GB per-app
   limit) has been tested. On phones with less RAM the per-app limit is lower, so expect to need
-  `HadesAssetSet=720p` and possibly a lower `HadesTargetFPS`.
+  `HadesAssetSet=720p` and possibly a lower `HadesFrameRate`.
 - About 12 GB free on the phone for the game content, and about 25 GB on the Mac (the content
   mirror uses APFS clones, so it costs almost nothing).
 
