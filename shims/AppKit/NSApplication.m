@@ -66,6 +66,8 @@ HADES_CATCH_ALL
 #pragma mark - UIKit side
 
 void HadesInstallTouchControls(UIWindow *window);
+void HadesCloudSyncBeforeGame(UIViewController *root, void (^start)(void));
+void HadesCloudSyncOnBackground(void);
 
 @interface HadesRootVC : UIViewController
 @end
@@ -149,7 +151,10 @@ static BOOL gGameStarted;
     // pumping can still service the main dispatch queue. Same trick SDL uses on iOS.
     if (!gGameStarted) {
         gGameStarted = YES;
-        [self performSelector:@selector(startGame) withObject:nil afterDelay:0];
+        // Steam Cloud first, so the game reads saves that are already up to date (HadesCloudSync.m).
+        HadesCloudSyncBeforeGame(HadesRootViewController, ^{
+            [self performSelector:@selector(startGame) withObject:nil afterDelay:0];
+        });
     }
 }
 
@@ -175,7 +180,11 @@ static BOOL gGameStarted;
     CallDelegate(@selector(applicationDidResignActive:), NSApplicationDidResignActiveNotification);
 }
 
-- (void)sceneDidEnterBackground:(UIScene *)scene { HadesAppInBackground = YES; }
+- (void)sceneDidEnterBackground:(UIScene *)scene
+{
+    HadesAppInBackground = YES;
+    if (gGameStarted) HadesCloudSyncOnBackground();
+}
 - (void)sceneWillEnterForeground:(UIScene *)scene { HadesAppInBackground = NO; }
 @end
 
