@@ -16,6 +16,9 @@
 #import <Metal/Metal.h>
 #import <MetalFX/MetalFX.h>
 #import <QuartzCore/QuartzCore.h>
+#import <mach/mach.h>
+#import <sys/resource.h>
+#import <mach/mach_time.h>
 #import <objc/runtime.h>
 #import <stdatomic.h>
 #import "AppKitShim.h"
@@ -81,8 +84,11 @@ static void ApplyRate(void)
 - (void)tick:(CADisplayLink *)link {}
 @end
 
+void HadesOverlayStart(void);
+
 void HadesDisplayStart(void)
 {
+    HadesOverlayStart();
     static HadesRateVoteTarget *target;
     target = [HadesRateVoteTarget new];
     // An active display link with a preferred range is how a present-driven Metal app tells ProMotion its rate.
@@ -165,8 +171,13 @@ static HadesProxyDrawable *gRing[8];
 static unsigned gRingNext;
 static id<MTLTexture> gCanvas;
 
+static _Atomic uint64_t gOverlayFrames, gOverlayWorst, gOverlayLast, gOverlayGPUSum, gOverlayGPUCount;
+
 static void *LayerNextDrawable(CAMetalLayer *self, SEL _cmd)
 {
+    uint64_t now = mach_absolute_time(), last = atomic_exchange(&gOverlayLast, now);
+    if (last && now - last > gOverlayWorst) gOverlayWorst = now - last;
+    gOverlayFrames++;
     void *raw = ((void *(*)(id, SEL))sNextDrawable)(self, _cmd);
     CGSize requested = gUpscale ? RequestedSize(self) : CGSizeZero;
     if (!raw || requested.width <= 0) return raw;
@@ -236,6 +247,11 @@ static void CommandBufferPresent(id<MTLCommandBuffer> self, SEL _cmd, id<MTLDraw
             SHIM_LOG("display: MetalFX off for this session; Core Animation scales the picture");
         }
     }
+    // The GPU time of the command buffer that presents, for the performance overlay (most of a frame's work).
+    [self addCompletedHandler:^(id<MTLCommandBuffer> cb) {
+        CFTimeInterval gpu = cb.GPUEndTime - cb.GPUStartTime;
+        if (gpu > 0 && gpu < 1) { gOverlayGPUSum += (uint64_t)(gpu * 1e6); gOverlayGPUCount++; }
+    }];
     NSInteger cap = gCap;
     if (cap > 0 && !tPresenting) {
         tPresenting = YES;
@@ -266,4 +282,65 @@ void HadesDisplayPatchMetal(id<MTLDevice> device)
     Class cbc = object_getClass([queue commandBuffer]);
     Method present = class_getInstanceMethod(cbc, @selector(presentDrawable:));
     sPresent = method_setImplementation(present, (IMP)CommandBufferPresent);
+}
+
+#pragma mark - Performance overlay (Settings > Show Performance)
+
+static UILabel *gOverlay;
+static uint64_t gLastEnergy, gLastSample;
+
+/// The energy iOS has billed to the game so far, in nanojoules (rusage v6); 0 when unavailable. It covers the CPU
+/// cores the game ran on, not the GPU, the screen or the radios.
+extern int proc_pid_rusage(int pid, int flavor, rusage_info_t *buffer);   // libproc; the iOS SDK has no header for it
+
+static uint64_t TaskEnergy(void)
+{
+    struct rusage_info_v6 ri;
+    return proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&ri) == 0 ? ri.ri_energy_nj : 0;
+}
+
+static void UpdateOverlay(void)
+{
+    BOOL want = [Defaults() boolForKey:@"HadesShowPerformance"];
+    UIWindow *window = HadesRootViewController.view.window;
+    if (!want || !window) { gOverlay.hidden = YES; return; }
+    if (!gOverlay) {
+        gOverlay = [UILabel new];
+        gOverlay.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightSemibold];
+        gOverlay.textColor = UIColor.whiteColor;
+        gOverlay.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+        gOverlay.userInteractionEnabled = NO;
+        gOverlay.layer.cornerRadius = 4;
+        gOverlay.clipsToBounds = YES;
+        gOverlay.textAlignment = NSTextAlignmentCenter;
+    }
+    if (gOverlay.superview != window) [window addSubview:gOverlay];
+    [window bringSubviewToFront:gOverlay];
+    gOverlay.hidden = NO;
+
+    static double ticksToMs;
+    if (!ticksToMs) { mach_timebase_info_data_t tb; mach_timebase_info(&tb); ticksToMs = (double)tb.numer / tb.denom / 1e6; }
+    uint64_t now = mach_absolute_time(), energy = TaskEnergy();
+    double seconds = gLastSample ? (now - gLastSample) * ticksToMs / 1000.0 : 0;
+    double fps = seconds > 0 ? atomic_exchange(&gOverlayFrames, 0) / seconds : 0;
+    double worst = atomic_exchange(&gOverlayWorst, 0) * ticksToMs;
+    uint64_t gpuCount = atomic_exchange(&gOverlayGPUCount, 0), gpuSum = atomic_exchange(&gOverlayGPUSum, 0);
+    double watts = seconds > 0 && energy && gLastEnergy ? (energy - gLastEnergy) / 1e9 / seconds : 0;
+    gLastSample = now; gLastEnergy = energy;
+    static const char *heat[] = { "cool", "fair", "hot", "critical" };
+    NSInteger thermal = MIN(MAX((NSInteger)NSProcessInfo.processInfo.thermalState, 0), 3);
+    gOverlay.text = [NSString stringWithFormat:@" %.0f fps  worst %.0f ms  GPU %.1f ms  CPU %.1f W  %s ",
+                     fps, worst, gpuCount ? gpuSum / 1000.0 / gpuCount : 0.0, watts, heat[thermal]];
+    [gOverlay sizeToFit];
+    UIEdgeInsets inset = window.safeAreaInsets;
+    CGRect f = gOverlay.frame;
+    f.size.height += 6;
+    f.origin = CGPointMake(MAX(inset.left, 8), MAX(inset.top, 6));
+    gOverlay.frame = f;
+}
+
+/// Starts the half-second overlay refresh; it costs nothing while the setting is off.
+void HadesOverlayStart(void)
+{
+    [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *t) { UpdateOverlay(); }];
 }

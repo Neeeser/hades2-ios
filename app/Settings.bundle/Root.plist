@@ -7,7 +7,7 @@
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>
 			<key>Title</key><string>Display</string>
-			<key>FooterText</key><string>Frame rate and Battery Mode apply when you return to the game. Resolution and Upscaling apply the next time the game starts. Battery Mode drops to 60 fps in Low Power Mode or when the iPhone is hot.</string>
+			<key>FooterText</key><string>Frame Rate, Battery Mode and Show Performance apply when you return to the game. Resolution and Upscaling apply the next time the game starts. Battery Mode drops to 60 fps in Low Power Mode or when the iPhone is hot.</string>
 		</dict>
 		<dict>
 			<key>Type</key><string>PSMultiValueSpecifier</string>
@@ -16,21 +16,13 @@
 			<key>DefaultValue</key><integer>60</integer>
 			<key>Titles</key>
 			<array>
-				<string>Variable (up to 120)</string>
 				<string>120 fps</string>
-				<string>90 fps</string>
 				<string>60 fps (recommended)</string>
-				<string>40 fps</string>
-				<string>30 fps</string>
 			</array>
 			<key>Values</key>
 			<array>
-				<integer>0</integer>
 				<integer>120</integer>
-				<integer>90</integer>
 				<integer>60</integer>
-				<integer>40</integer>
-				<integer>30</integer>
 			</array>
 		</dict>
 		<dict>
@@ -74,6 +66,12 @@
 			<key>Title</key><string>Battery Mode</string>
 			<key>Key</key><string>HadesBatteryMode</string>
 			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Show Performance</string>
+			<key>Key</key><string>HadesShowPerformance</string>
+			<key>DefaultValue</key><false/>
 		</dict>
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>

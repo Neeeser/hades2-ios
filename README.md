@@ -107,9 +107,10 @@ Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -
 
 | Setting | Default | Effect |
 |---|---|---|
-| `HadesFrameRate` | `60` | Frame rate, paced evenly: `120`, `90`, `60`, `40`, `30`, or `0` for variable (up to the display's maximum) |
+| `HadesFrameRate` | `60` | Frame rate, paced evenly: `120` or `60` in Settings; `40`, `30`, or `0` for variable (up to the display's maximum) as launch arguments |
 | `HadesUpscaler` | `metalfx` | `metalfx` upscales a lower render resolution with MetalFX; `standard` lets Core Animation stretch it |
 | `HadesBatteryMode` | `YES` | Drops to 60 fps in Low Power Mode or when iOS rates the device hot |
+| `HadesShowPerformance` | `NO` | A corner readout: fps, the slowest recent frame, GPU time per frame, the game's CPU power and the thermal state |
 | `HadesAssetSet` | `1080p` | `720p` uses the game's low-memory asset set (~1 GB less RAM) |
 | `HadesSafeArea` | `YES` | Keep the picture inside the horizontal safe area (`NO` = edge to edge, corners clip the HUD) |
 | `HadesTouchControls` | `auto` | On-screen gamepad: `auto` (only while no controller is connected), `on`, `off` |

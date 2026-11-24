@@ -32,23 +32,43 @@ CGRect HadesGameAreaInRoot(void)
     return CGRectIntegral(r);
 }
 
-// The game's view of the "screen": the game area at origin 0. Before UIKit is up (the game queries this
-// from main()), use the size cached by the previous run so it starts at the right resolution.
-CGRect HadesScreenBoundsLandscape(void)
+static CGSize ScreenLandscape(void)
+{
+    CGRect b = UIScreen.mainScreen.bounds;
+    return CGSizeMake(MAX(b.size.width, b.size.height), MIN(b.size.width, b.size.height));
+}
+
+/// The cache key for the lit screen: a foldable has two screens, each with its own game area.
+static NSString *AreaKey(void)
+{
+    CGSize s = ScreenLandscape();
+    return [NSString stringWithFormat:@"HadesGameAreaPt %.0fx%.0f", s.width, s.height];
+}
+
+// The game area in points for the lit screen before UIKit has laid it out: the size this screen had in an
+// earlier run (safe-area insets already taken out), else the whole screen.
+CGSize HadesCachedGameArea(void)
 {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSString *cached = [d stringForKey:AreaKey()];
+    if (cached) return CGSizeFromString(cached);
+    // Earlier builds kept one size for whichever screen ran last; use it if it belongs to this screen.
+    CGSize screen = ScreenLandscape(), old = CGSizeFromString([d stringForKey:@"HadesGameAreaPt"] ?: @"{0, 0}");
+    if (old.width <= screen.width + 1 && old.width >= screen.width * 0.8 && old.height <= screen.height + 1) return old;
+    return screen;
+}
+
+// The game's view of the "screen": the game area at origin 0. Before UIKit is up (the game queries this
+// from main()), use the size this screen had in an earlier run so it starts at the right resolution.
+CGRect HadesScreenBoundsLandscape(void)
+{
     if (HadesRootViewController.view.window) {
         CGSize s = HadesGameAreaInRoot().size;
-        // The game's own Resolution setting (written from this by SyncSettings) must match the render scale,
-        // or the game resizes its drawable back to the screen's full size.
-        CGFloat scale = HadesBackingScale();
-        [d setObject:NSStringFromCGSize(s) forKey:@"HadesGameAreaPt"];
-        [d setObject:NSStringFromCGSize(CGSizeMake(s.width * scale, s.height * scale)) forKey:@"HadesGameAreaPx"];
+        [NSUserDefaults.standardUserDefaults setObject:NSStringFromCGSize(s) forKey:AreaKey()];
         return CGRectMake(0, 0, s.width, s.height);
     }
-    NSString *cached = [d stringForKey:@"HadesGameAreaPt"];
-    if (cached) { CGSize s = CGSizeFromString(cached); return CGRectMake(0, 0, s.width, s.height); }
-    return FullScreenLandscape();
+    CGSize s = HadesCachedGameArea();
+    return CGRectMake(0, 0, s.width, s.height);
 }
 
 CGFloat HadesBackingScale(void)

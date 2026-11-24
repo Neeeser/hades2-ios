@@ -54,4 +54,5 @@ extern BOOL HadesAppInBackground;
 extern NSMutableArray<NSWindow *> *HadesWindows;
 CGRect HadesScreenBoundsLandscape(void);   // game area size in points, origin 0
 CGRect HadesGameAreaInRoot(void);          // game area within the root view (safe-area aware)
+CGSize HadesCachedGameArea(void);        // the lit screen's game area in points, from an earlier run
 CGFloat HadesBackingScale(void);           // render scale (defaults to UIScreen.scale)
