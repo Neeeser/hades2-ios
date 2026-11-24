@@ -26,6 +26,10 @@
 	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>GCSupportsControllerUserInteraction</key><true/>
+	<!-- A game, so iOS offers Game Mode (more CPU/GPU priority, fewer background tasks, lower controller latency) and lists it under Games. -->
+	<key>LSApplicationCategoryType</key><string>public.app-category.action-games</string>
+	<key>LSSupportsGameMode</key><true/>
+	<key>GCSupportsGameMode</key><true/>
 	<key>GCSupportedGameControllers</key>
 	<array>
 		<dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
