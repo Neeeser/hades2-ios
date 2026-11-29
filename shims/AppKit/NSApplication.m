@@ -85,11 +85,19 @@ void HadesCloudSyncOnBackground(void);
 }
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
+// On a foldable the status bar runs as a vertical bar along one edge of the outer screen (the top, in
+// landscape), and apps are laid out beside it. A full-screen game turns it off to use the whole screen.
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorDisabled; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskLandscape; }
 - (void)viewSafeAreaInsetsDidChange
 {
     [super viewSafeAreaInsetsDidChange];
+    UIEdgeInsets in = self.view.safeAreaInsets;
+    CGRect wb = self.view.window.bounds, sb = self.view.window.windowScene.screen.bounds;
+    SHIM_LOG("root: view %.0fx%.0f, window %.0fx%.0f, screen %.0fx%.0f, safe area top %.0f left %.0f bottom %.0f right %.0f",
+             self.view.bounds.size.width, self.view.bounds.size.height, wb.size.width, wb.size.height,
+             sb.size.width, sb.size.height, in.top, in.left, in.bottom, in.right);
     for (NSWindow *w in HadesWindows) [w hades_postResize];
 }
 

@@ -10,7 +10,7 @@ import argparse, os, re, shutil, struct, subprocess, sys
 from pathlib import Path
 
 IOS_MINOS = (26, 0, 0)
-IOS_SDK = (27, 0, 0)
+IOS_SDK = (27, 1, 0)   # 27.1 or later: iOS gives a foldable app the whole screen, vertical bar area included
 
 # macOS framework -> our shim (re-exports the iOS framework where one exists)
 REDIRECT = {
