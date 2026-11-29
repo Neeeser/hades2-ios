@@ -55,6 +55,19 @@ static CGSize sLaunchArea;     // what the game was told before UIKit was up
 static CGSize CachedGameArea(void)
 {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (!HadesRootViewController.view.window) {
+        // Before UIKit is up a foldable shows only its outer screen, so the lit screen is unknown. Start at the
+        // largest screen seen so far: the game lists only resolutions up to its starting one, and a launch on
+        // a smaller screen is resized once the game runs (hades_postResize).
+        CGSize largest = CGSizeZero;
+        NSDictionary *prefs = d.dictionaryRepresentation;
+        for (NSString *key in prefs) {
+            if (![key hasPrefix:@"HadesGameAreaPt "] || ![prefs[key] isKindOfClass:NSString.class]) continue;
+            CGSize a = CGSizeFromString(prefs[key]);
+            if (a.width * a.height > largest.width * largest.height) largest = a;
+        }
+        if (largest.width > 0) return largest;
+    }
     NSString *cached = [d stringForKey:AreaKey()];
     if (cached) return CGSizeFromString(cached);
     // Earlier builds kept one size for whichever screen ran last; use it if it belongs to this screen.
