@@ -34,7 +34,10 @@ CGRect HadesGameAreaInRoot(void)
 
 static CGSize ScreenLandscape(void)
 {
-    CGRect b = UIScreen.mainScreen.bounds;
+    // The lit screen: the game window's screen once it is up. UIScreen.mainScreen is always a foldable's outer
+    // screen, even unfolded, so it is only the fallback before the window exists.
+    UIScreen *lit = HadesRootViewController.view.window.windowScene.screen ?: UIScreen.mainScreen;
+    CGRect b = lit.bounds;
     return CGSizeMake(MAX(b.size.width, b.size.height), MIN(b.size.width, b.size.height));
 }
 
@@ -47,7 +50,9 @@ static NSString *AreaKey(void)
 
 // The game area in points for the lit screen before UIKit has laid it out: the size this screen had in an
 // earlier run (safe-area insets already taken out), else the whole screen.
-CGSize HadesCachedGameArea(void)
+static CGSize sLaunchArea;     // what the game was told before UIKit was up
+
+static CGSize CachedGameArea(void)
 {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     NSString *cached = [d stringForKey:AreaKey()];
@@ -56,6 +61,14 @@ CGSize HadesCachedGameArea(void)
     CGSize screen = ScreenLandscape(), old = CGSizeFromString([d stringForKey:@"HadesGameAreaPt"] ?: @"{0, 0}");
     if (old.width <= screen.width + 1 && old.width >= screen.width * 0.8 && old.height <= screen.height + 1) return old;
     return screen;
+}
+
+CGSize HadesCachedGameArea(void)
+{
+    // Laid-out size on the main thread; elsewhere the per-screen size saved from it.
+    CGSize s = NSThread.isMainThread && HadesRootViewController.view.window ? HadesGameAreaInRoot().size : CachedGameArea();
+    if (CGSizeEqualToSize(sLaunchArea, CGSizeZero)) sLaunchArea = s;
+    return s;
 }
 
 // The game's view of the "screen": the game area at origin 0. Before UIKit is up (the game queries this
@@ -232,6 +245,25 @@ HADES_CATCH_ALL
     _lastSize = s;
     SHIM_LOG("window resize -> %.0fx%.0f pt", s.width, s.height);
     NotifyDelegate(self, @selector(windowDidResize:), @"NSWindowDidResizeNotification");
+    // Before UIKit is up a foldable lists only its outer screen, so a game started unfolded sets up its swapchain
+    // at the outer screen's size and draws into the top-left of the real one. It rebuilds the swapchain when
+    // the view's drawable changes size, as on a rotation, so once it runs, change the size briefly and back.
+    static BOOL checkedLaunch;
+    if (checkedLaunch) return;
+    checkedLaunch = YES;
+    if (CGSizeEqualToSize(s, sLaunchArea) || CGSizeEqualToSize(sLaunchArea, CGSizeZero)) return;
+    SHIM_LOG("window: started at %.0fx%.0f pt on a %.0fx%.0f pt screen; resizing once the game runs",
+             sLaunchArea.width, sLaunchArea.height, s.width, s.height);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        CGRect f = self->_contentView.hostView.frame;
+        f.size.width -= 2;
+        self->_contentView.hostView.frame = f;
+        NotifyDelegate(self, @selector(windowDidResize:), @"NSWindowDidResizeNotification");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4), dispatch_get_main_queue(), ^{
+            self->_lastSize = CGSizeZero;
+            [self hades_postResize];
+        });
+    });
 }
 
 - (NSRect)frame { return HadesScreenBoundsLandscape(); }

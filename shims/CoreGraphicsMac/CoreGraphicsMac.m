@@ -2,6 +2,7 @@
 // iOS has one display: the UIScreen, at its native pixel size and max refresh rate.
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
+#import <dlfcn.h>
 #include "../common/shimlog.h"
 
 typedef uint32_t CGDirectDisplayID;
@@ -10,9 +11,15 @@ const CFStringRef kCGDisplayShowDuplicateLowResolutionModes = CFSTR("kCGDisplayS
 
 static CGSize NativeSize(void)
 {
-    // The AppKit shim caches the safe-area game size in pixels; report that as the display mode.
-    NSString *cached = [NSUserDefaults.standardUserDefaults stringForKey:@"HadesGameAreaPx"];
-    if (cached) return CGSizeFromString(cached);
+    // The game's display mode is the lit screen's game area (safe area taken out) at the render scale, the same
+    // size the AppKit shim writes into the game's settings. Looked up at run time: AppKit is another framework.
+    CGSize (*area)(void) = dlsym(RTLD_DEFAULT, "HadesCachedGameArea");
+    CGFloat (*scale)(void) = dlsym(RTLD_DEFAULT, "HadesBackingScale");
+    if (area && scale) {
+        CGSize a = area();
+        CGFloat k = scale();
+        if (a.width > 0 && a.height > 0) return CGSizeMake(round(a.width * k), round(a.height * k));
+    }
     __block CGSize s;
     void (^get)(void) = ^{
         CGRect b = UIScreen.mainScreen.nativeBounds;   // portrait pixels
@@ -22,14 +29,15 @@ static CGSize NativeSize(void)
     return s;
 }
 
-static CGDisplayModeRef NewMode(void)
+static CGDisplayModeRef NewModeOfSize(CGSize s)
 {
     CGDisplayModeRef m = calloc(1, sizeof *m);
-    CGSize s = NativeSize();
     m->w = (size_t)s.width; m->h = (size_t)s.height;
     m->hz = UIScreen.mainScreen.maximumFramesPerSecond;
     return m;
 }
+
+static CGDisplayModeRef NewMode(void) { return NewModeOfSize(NativeSize()); }
 
 CGDirectDisplayID CGMainDisplayID(void) { return 1; }
 
@@ -44,10 +52,25 @@ CGDisplayModeRef CGDisplayCopyDisplayMode(CGDirectDisplayID d) { return NewMode(
 
 CFArrayRef CGDisplayCopyAllDisplayModes(CGDirectDisplayID d, CFDictionaryRef opts)
 {
-    // Ownership semantics of the array values don't matter to callers; leak-free enough for a one-off query.
-    CGDisplayModeRef m = NewMode();
-    const void *vals[] = { m };
-    return CFArrayCreate(NULL, vals, 1, NULL);
+    // The game builds its Resolution list once, before UIKit is up, when a foldable shows only its outer screen.
+    // List every screen's game size seen so far (the AppKit shim saves one per screen), at the render scale, so the
+    // lit screen's size is always there to pick, largest first. Callers never free the modes; a one-off query.
+    NSMutableArray<NSValue *> *sizes = [NSMutableArray arrayWithObject:[NSValue valueWithCGSize:NativeSize()]];
+    CGFloat (*scale)(void) = dlsym(RTLD_DEFAULT, "HadesBackingScale");
+    NSDictionary *prefs = NSUserDefaults.standardUserDefaults.dictionaryRepresentation;
+    for (NSString *key in prefs) {
+        if (![key hasPrefix:@"HadesGameAreaPt "] || ![prefs[key] isKindOfClass:NSString.class] || !scale) continue;
+        CGSize a = CGSizeFromString(prefs[key]);
+        CGSize px = CGSizeMake(round(a.width * scale()), round(a.height * scale()));
+        if (px.width > 0 && ![sizes containsObject:[NSValue valueWithCGSize:px]]) [sizes addObject:[NSValue valueWithCGSize:px]];
+    }
+    [sizes sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
+        return [@(b.CGSizeValue.width * b.CGSizeValue.height) compare:@(a.CGSizeValue.width * a.CGSizeValue.height)];
+    }];
+    const void *vals[8];
+    CFIndex n = 0;
+    for (NSValue *v in sizes) if (n < 8) vals[n++] = NewModeOfSize(v.CGSizeValue);
+    return CFArrayCreate(NULL, vals, n, NULL);
 }
 
 size_t CGDisplayModeGetPixelWidth(CGDisplayModeRef m) { return m ? m->w : 0; }
