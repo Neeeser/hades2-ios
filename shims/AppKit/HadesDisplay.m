@@ -133,8 +133,11 @@ static CGSize RequestedSize(CAMetalLayer *layer)
 
 static IMP sSetDrawableSize, sDrawableSize, sSetFramebufferOnly, sNextDrawable, sPresent;
 
+static CGSize gDrawSize;   // what the game last asked to draw at, for the performance readout
+
 static void LayerSetDrawableSize(CAMetalLayer *self, SEL _cmd, CGSize size)
 {
+    gDrawSize = size;
     if (!gUpscale) { ((void (*)(id, SEL, CGSize))sSetDrawableSize)(self, _cmd, size); return; }
     // The real drawable is the screen's pixels for this layer; the game's size is what it draws at.
     CGFloat screen = UIScreen.mainScreen.scale, factor = screen / HadesBackingScale();
@@ -329,8 +332,13 @@ static void UpdateOverlay(void)
     gLastSample = now; gLastEnergy = energy;
     static const char *heat[] = { "cool", "fair", "hot", "critical" };
     NSInteger thermal = MIN(MAX((NSInteger)NSProcessInfo.processInfo.thermalState, 0), 3);
-    gOverlay.text = [NSString stringWithFormat:@" %.0f fps  worst %.0f ms  GPU %.1f ms  CPU %.1f W  %s ",
-                     fps, worst, gpuCount ? gpuSum / 1000.0 / gpuCount : 0.0, watts, heat[thermal]];
+    CGSize layer = HadesRootViewController.view.bounds.size;
+    CGFloat scale = window.windowScene.screen.scale;
+    BOOL scaled = gDrawSize.width > 0 && gDrawSize.width < layer.width * scale * 0.98;
+    NSString *res = gDrawSize.width > 0 ? [NSString stringWithFormat:@"%.0fx%.0f %s", gDrawSize.width, gDrawSize.height,
+                                           !scaled ? "native" : gUpscale ? "MetalFX" : "scaled"] : @"";
+    gOverlay.text = [NSString stringWithFormat:@" %.0f fps  worst %.0f ms  GPU %.1f ms  CPU %.1f W  %s  %@ ",
+                     fps, worst, gpuCount ? gpuSum / 1000.0 / gpuCount : 0.0, watts, heat[thermal], res];
     [gOverlay sizeToFit];
     UIEdgeInsets inset = window.safeAreaInsets;
     CGRect f = gOverlay.frame;
