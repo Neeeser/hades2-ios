@@ -1,7 +1,9 @@
 // A sampling profiler for finding what the game does during slow frames (HadesProfile=YES; off otherwise).
 //
-// A background thread suspends the game's main thread and its render thread about every millisecond,
-// reads the program counter and the frame-pointer chain, and resumes them. Telemetry.m marks each slow
+// A background thread suspends the game's main thread and its render thread every few milliseconds
+// (HadesProfileIntervalMs, default 5), reads the program counter and the frame-pointer chain, and resumes
+// them. Sampling every millisecond held the render thread up often enough to drop the game to 40 fps, so
+// each report also prints how long the threads were held, to show what the profiler itself costs. Telemetry.m marks each slow
 // frame's time span; every 10 s this prints, per thread, the functions most often on the stack inside
 // slow frames and outside them, so the difference shows what the stalls are made of.
 #import <dlfcn.h>
@@ -24,6 +26,8 @@ static _Atomic unsigned gCount;
 static mach_port_t gThreads[2];
 static _Atomic BOOL gEnabled;
 static double gTicksToMs;
+static _Atomic uint64_t gHeldTicks;   // time the sampled threads spent suspended, since the last report
+static useconds_t gInterval = 5000;
 
 // Slow frame spans, appended by Telemetry.m on the render thread.
 #define kMaxSpans 4096
@@ -50,6 +54,7 @@ static void SampleThread(int which)
 {
     mach_port_t t = gThreads[which];
     if (!t) return;
+    uint64_t held = mach_absolute_time();
     if (thread_suspend(t) != KERN_SUCCESS) return;
     arm_thread_state64_t st;
     mach_msg_type_number_t n = ARM_THREAD_STATE64_COUNT;
@@ -71,6 +76,7 @@ static void SampleThread(int which)
         }
     }
     thread_resume(t);
+    gHeldTicks += mach_absolute_time() - held;
 }
 
 static NSString *Name(uintptr_t pc)
@@ -96,6 +102,10 @@ static void Report(void)
 {
     unsigned count = gCount, spans = gSpans;
     if (!count) return;
+    double heldMs = atomic_exchange(&gHeldTicks, 0) * gTicksToMs;
+    // Reports come every 10 s; the share is of that window, for the two threads together.
+    SHIM_LOG("profile: %u samples, %u slow frames; threads held %.1f ms in total (%.2f%% of the time)",
+             count, spans, heldMs, heldMs / 10000.0 * 100.0);
     for (int which = 0; which < 2; which++) {
         NSMutableDictionary<NSString *, NSNumber *> *slow = [NSMutableDictionary new], *normal = [NSMutableDictionary new];
         unsigned slowTotal = 0, normalTotal = 0;
@@ -131,7 +141,7 @@ static void *SamplerThread(void *arg)
     uint64_t lastReport = mach_absolute_time();
     while (gEnabled) {
         if (!HadesAppInBackground) { SampleThread(0); SampleThread(1); }
-        usleep(1000);
+        usleep(gInterval);
         if ((mach_absolute_time() - lastReport) * gTicksToMs > 10000) { @autoreleasepool { Report(); } lastReport = mach_absolute_time(); }
     }
     return NULL;
@@ -145,10 +155,12 @@ void HadesProfilerStart(void)
     mach_timebase_info(&tb);
     gTicksToMs = (double)tb.numer / tb.denom / 1e6;
     gSamples = calloc(kMaxSamples, sizeof(Sample));
+    NSInteger ms = [NSUserDefaults.standardUserDefaults integerForKey:@"HadesProfileIntervalMs"];
+    if (ms > 0) gInterval = (useconds_t)(ms * 1000);
     gThreads[0] = pthread_mach_thread_np(pthread_self());
     gEnabled = YES;
     pthread_t t;
     pthread_create(&t, NULL, SamplerThread, NULL);
     pthread_detach(t);
-    SHIM_LOG("profile: sampling the main and render threads every 1 ms; report every 10 s");
+    SHIM_LOG("profile: sampling the main and render threads every %u ms; report every 10 s", gInterval / 1000);
 }
