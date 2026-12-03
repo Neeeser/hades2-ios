@@ -276,12 +276,12 @@ static CGPoint OnArc(CGPoint c, CGFloat r, CGFloat degrees)
         // the top, the menu row sits inside it, with the leftmost button moved clear of the camera at that end.
         BOOL strip = in.top >= 60;
         CGFloat top = strip ? in.top / 2 : in.top + 30;
-        CGFloat first = strip ? left + 120 : left + 40;
         CGPoint pts[] = {
             c, OnArc(c, 104, 186), OnArc(c, 104, 142), OnArc(c, 104, 97),   // Attack, Dash, Special, Cast
             OnArc(c, 180, 128), OnArc(c, 184, 86), OnArc(c, 186, 166),        // Interact, Hex, Auto-fire
-            { first, top },                                                    // Salute
-            { W / 2 - 66, top }, { W / 2, top }, { W / 2 + 66, top },          // Boon Info, Inventory, Book of Shadows
+            // The top-left corner holds the game's own counters (gold, keys), so Salute joins the centre group.
+            { W / 2 - 99, top },                                               // Salute
+            { W / 2 - 33, top }, { W / 2 + 33, top }, { W / 2 + 99, top },     // Boon Info, Inventory, Book of Shadows
             { right - 40, top },                                               // Pause
         };
         for (size_t i = 0; i < sizeof pts / sizeof *pts; i++) [pos addObject:[NSValue valueWithCGPoint:pts[i]]];
