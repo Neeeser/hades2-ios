@@ -13,7 +13,7 @@
 #import "AppKitShim.h"
 
 #define kMaxSamples 200000
-#define kDepth 4
+#define kDepth 12   // deep enough to see who called an OS wait during a slow frame
 
 typedef struct {
     uint64_t time;
@@ -113,10 +113,23 @@ static void Report(void)
             Sample *s = &gSamples[i];
             if (s->thread != which) continue;
             BOOL inSlow = InSlowFrame(s->time, spans);
-            // The innermost frame in the game or its engine: the leaf if it is the game, else the first caller that is.
-            NSString *key = Name(s->pc[0]);
-            for (int d = 1; d < kDepth && ![key containsString:@"HadesII"]; d++)
-                if (s->pc[d]) { NSString *caller = Name(s->pc[d]); if ([caller containsString:@"HadesII"]) key = [NSString stringWithFormat:@"%@ <- %@", Name(s->pc[0]), caller]; }
+            // Slow frames get the whole chain (innermost first, up to the first few game frames) so an OS wait
+            // shows who called it; normal frames keep the short key, since they are only the baseline.
+            NSString *key;
+            if (inSlow) {
+                NSMutableArray *chain = [NSMutableArray array];
+                int game = 0;
+                for (int d = 0; d < kDepth && s->pc[d] && game < 3; d++) {
+                    NSString *n = Name(s->pc[d]);
+                    if ([n containsString:@"HadesII"]) game++;
+                    if (![chain.lastObject isEqualToString:n]) [chain addObject:n];
+                }
+                key = [chain componentsJoinedByString:@" <- "];
+            } else {
+                key = Name(s->pc[0]);
+                for (int d = 1; d < kDepth && ![key containsString:@"HadesII"]; d++)
+                    if (s->pc[d]) { NSString *caller = Name(s->pc[d]); if ([caller containsString:@"HadesII"]) key = [NSString stringWithFormat:@"%@ <- %@", Name(s->pc[0]), caller]; }
+            }
             NSMutableDictionary<NSString *, NSNumber *> *bucket = inSlow ? slow : normal;
             bucket[key] = @(bucket[key].unsignedIntValue + 1);
             if (inSlow) slowTotal++; else normalTotal++;
@@ -128,7 +141,7 @@ static void Report(void)
             if (!total) continue;
             NSArray *top = [bucket keysSortedByValueUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) { return [b compare:a]; }];
             SHIM_LOG("profile: %s thread, %s frames, %u samples:", thread, pass ? "normal" : "SLOW", total);
-            for (NSUInteger k = 0; k < MIN(top.count, 12u); k++)
+            for (NSUInteger k = 0; k < MIN(top.count, pass ? 12u : 25u); k++)
                 SHIM_LOG("profile:   %4.1f%%  %s", 100.0 * [bucket[top[k]] unsignedIntValue] / total, [top[k] UTF8String]);
         }
     }
