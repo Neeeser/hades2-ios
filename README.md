@@ -47,6 +47,7 @@ Tested on an iPhone 18 Pro Max (A20 Pro, 12 GB) with the Steam build v1.143476, 
 | Resolution | Native 3× (2496×1320 inside the horizontal safe area), 1080p asset set |
 | Memory | ~3.7 GB on the menu, 4.9 GB peak in combat (iOS per-app limit: 6 GB) |
 | Thermals | Reaches the "fair" state after about 7 minutes at 120 fps (no throttling). 90 fps is a one-setting change. |
+| Battery | About 4 hours from a full charge on an iPhone Duo, unfolded, at 120 fps with Resolution set to Balanced (2×) and MetalFX: roughly 25% an hour over 35 minutes of play |
 | Input | MFi/Bluetooth/USB-C controllers via the game's SDL path, plus an on-screen gamepad fallback |
 | Audio | FMOD (the game's own macOS build) through a HAL emulation layer on RemoteIO |
 | Cloud saves | Steam Cloud, synced before play and when you leave the app (see [Steam Cloud saves](#steam-cloud-saves)) |
