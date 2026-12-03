@@ -94,7 +94,6 @@ static UIBezierPath *IconPath(NSString *name, CGFloat size)
         [p addArcWithCenter:CGPointMake(12, 12) radius:8 startAngle:-M_PI_2 endAngle:M_PI_2 clockwise:NO];
         [p addArcWithCenter:CGPointMake(15, 12) radius:6.4 startAngle:2.2 endAngle:-2.2 clockwise:YES];
     }
-    else if ([name isEqualToString:@"auto"]) { M(5, 10); L(15, 10); M(12, 7); L(15, 10); L(12, 13); M(19, 14); L(9, 14); M(12, 11); L(9, 14); L(12, 17); }
     else if ([name isEqualToString:@"boons"]) { M(7, 6); L(17, 6); M(7, 10.5); L(17, 10.5); M(7, 15); L(17, 15); M(7, 19.5); L(13, 19.5); }
     else if ([name isEqualToString:@"bag"]) { M(6, 9); L(18, 9); L(17, 20); L(7, 20); [p closePath]; [p appendPath:[UIBezierPath bezierPathWithArcCenter:CGPointMake(12, 9) radius:3 startAngle:M_PI endAngle:0 clockwise:YES]]; }
     else if ([name isEqualToString:@"book"]) { M(4, 5); L(11, 7); L(11, 20); L(4, 18); [p closePath]; M(20, 5); L(13, 7); L(13, 20); L(20, 18); [p closePath]; }
