@@ -86,11 +86,13 @@ static void *LayerNextDrawable(id self, SEL _cmd)
         HadesHeapCount = 0; HadesHeapTicks = 0; HadesHeapBytes = 0;
         NSInteger cap = HadesDisplayCap();
         SHIM_LOG("perf: %.1f fps, worst frame %.1f ms, avg nextDrawable wait %.2f ms, footprint %llu MB, thermal %ld, "
-                 "target %s%ld, %s, heaps %llu (%llu MB, %.1f ms)",
+                 "target %s%ld, %s, heaps %llu (%llu MB, %.1f ms), battery %.0f%%%s",
                  sFrames * 1000.0 / windowMs, sWorst * sTicksToMs, sBlocked * sTicksToMs / MAX(sFrames, 1),
                  vm.phys_footprint >> 20, (long)NSProcessInfo.processInfo.thermalState,
                  cap > 0 ? "" : "variable ", cap > 0 ? (long)cap : (long)UIScreen.mainScreen.maximumFramesPerSecond,
-                 HadesDisplayUpscaler(), heaps, heapBytes >> 20, heapTicks * sTicksToMs);
+                 HadesDisplayUpscaler(), heaps, heapBytes >> 20, heapTicks * sTicksToMs,
+                 UIDevice.currentDevice.batteryLevel * 100.0,
+                 UIDevice.currentDevice.batteryState == UIDeviceBatteryStateCharging ? " charging" : "");
         sFrames = 0; sWorst = 0; sBlocked = 0; sWindowStart = now;
     }
     void *d = ((void *(*)(id, SEL))sNextDrawable)(self, _cmd);

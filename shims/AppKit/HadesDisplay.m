@@ -47,7 +47,9 @@ static NSInteger ComputeCap(void)
     NSInteger cap = [Defaults() integerForKey:@"HadesFrameRate"];
     if (cap <= 0 || cap >= MaxRate()) cap = cap <= 0 ? 0 : MaxRate();
     NSProcessInfo *info = NSProcessInfo.processInfo;
-    BOOL saving = info.lowPowerModeEnabled || info.thermalState >= NSProcessInfoThermalStateSerious;
+    // Critical, not serious: at 2x the phone holds about 110 fps for long stretches at "serious", and iOS itself
+    // lowers the refresh rate at "critical", so this only steps in where iOS would anyway.
+    BOOL saving = info.lowPowerModeEnabled || info.thermalState >= NSProcessInfoThermalStateCritical;
     if ([Defaults() boolForKey:@"HadesBatteryMode"] && saving && (cap == 0 || cap > 60)) cap = 60;
     return cap;
 }
@@ -72,7 +74,7 @@ static void ApplyRate(void)
     NSInteger old = atomic_exchange(&gCap, cap);
     if (old != cap) {
         NSProcessInfo *info = NSProcessInfo.processInfo;
-        gReason = info.lowPowerModeEnabled ? @" (Low Power Mode)" : info.thermalState >= NSProcessInfoThermalStateSerious ? @" (device hot)" : @"";
+        gReason = info.lowPowerModeEnabled ? @" (Low Power Mode)" : info.thermalState >= NSProcessInfoThermalStateCritical ? @" (device very hot)" : @"";
         if (cap > 0) SHIM_LOG("display: %ld fps, paced%s", (long)cap, gReason.UTF8String);
         else SHIM_LOG("display: variable, up to %ld Hz", (long)max);
     }
@@ -89,6 +91,7 @@ void HadesOverlayStart(void);
 void HadesDisplayStart(void)
 {
     HadesOverlayStart();
+    UIDevice.currentDevice.batteryMonitoringEnabled = YES;   // battery level in the perf log
     static HadesRateVoteTarget *target;
     target = [HadesRateVoteTarget new];
     // An active display link with a preferred range is how a present-driven Metal app tells ProMotion its rate.
