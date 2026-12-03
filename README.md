@@ -114,6 +114,7 @@ Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -
 | `HadesAssetSet` | `1080p` | `720p` uses the game's low-memory asset set (~1 GB less RAM) |
 | `HadesSafeArea` | `YES` | Keep the picture inside the horizontal safe area (`NO` = edge to edge, corners clip the HUD) |
 | `HadesTouchControls` | `auto` | On-screen gamepad: `auto` (only while no controller is connected), `on`, `off` |
+| `HadesTouchLayout` | `arc` | On-screen gamepad layout: `arc` (large Attack with Dash, Special and Cast around it; menus along the top) or `classic` (Xbox diamond, corner shoulders, D-pad) |
 | `HadesRenderScale` | `2.0` | Render scale: `3` is native on a 3× screen; `2.5`, `2.0`, `1.5` render fewer pixels |
 | `HadesWorkingSetMB` | `3072` | GPU memory budget reported to the game |
 | `HadesVerbose` | `NO` | Trace Metal heap/audio calls in the log |
@@ -127,6 +128,7 @@ Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -
 | `tools/build_all.sh` | Full pipeline (no device needed) |
 | `tools/build_app.sh` | Rebuild and sign only the iOS app |
 | `tools/run.sh [--hud] [--no-install] [-- args]` | Install, launch, and stream the console. `--hud` enables the Metal performance HUD |
+| `tools/touch-preview/build.sh [background.png]` | Build a simulator app that shows the touch controls over a game screenshot, for checking layouts without the game; button presses print as `pad: X down` |
 | `tools/sync_content.py [--only Shaders] [--dry-run] [--verify]` | Push content incrementally |
 | `tools/pull_logs.sh` | Fetch the last two session logs. They include `perf:` lines (fps, worst frame, memory, thermal state) every 2 s, so a session played untethered can be reviewed later |
 | `tools/last_crash.py` | Fetch and summarise the newest crash report |

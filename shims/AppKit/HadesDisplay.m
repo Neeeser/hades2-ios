@@ -346,7 +346,9 @@ static void UpdateOverlay(void)
     UIEdgeInsets inset = window.safeAreaInsets;
     CGRect f = gOverlay.frame;
     f.size.height += 6;
-    f.origin = CGPointMake(MAX(inset.left, 8), MAX(inset.top, 6));
+    // Bottom centre, above the home-swipe strip: the touch controls use the top corners and both sides.
+    f.origin = CGPointMake(round((window.bounds.size.width - f.size.width) / 2),
+                           window.bounds.size.height - MAX(inset.bottom, 34) - f.size.height - 4);
     gOverlay.frame = f;
 }
 

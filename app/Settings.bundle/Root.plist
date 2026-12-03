@@ -68,6 +68,22 @@
 			<key>DefaultValue</key><true/>
 		</dict>
 		<dict>
+			<key>Type</key><string>PSMultiValueSpecifier</string>
+			<key>Title</key><string>Touch Layout</string>
+			<key>Key</key><string>HadesTouchLayout</string>
+			<key>DefaultValue</key><string>arc</string>
+			<key>Titles</key>
+			<array>
+				<string>Action Arc</string>
+				<string>Classic</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>arc</string>
+				<string>classic</string>
+			</array>
+		</dict>
+		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Show Performance</string>
 			<key>Key</key><string>HadesShowPerformance</string>

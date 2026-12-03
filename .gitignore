@@ -23,3 +23,6 @@ xcuserdata/
 
 # The original task prompt for this port
 instructions.md
+
+# A game screenshot used as the touch preview background
+tools/touch-preview/background.png
