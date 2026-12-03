@@ -31,6 +31,16 @@ static IMP Swizzle(Class c, SEL sel, IMP imp)
 // casts so ARC adds no retain/autorelease: the engine creates per-frame buffers on its own render
 // thread, which has no draining autorelease pool, and an ARC autorelease there leaks every buffer.
 static _Atomic unsigned long long gBufCount, gBufBytes, gTexCount, gTexBytes;
+// Time spent inside the driver creating buffers, and the slowest single call, since the last memory line:
+// measures whether reusing buffers would remove stutter.
+static _Atomic unsigned long long gBufTicks, gBufSlowest;
+static void NoteBufTime(uint64_t start)
+{
+    uint64_t t = mach_absolute_time() - start;
+    gBufTicks += t;
+    unsigned long long prev = gBufSlowest;
+    while (t > prev && !atomic_compare_exchange_weak(&gBufSlowest, &prev, t)) {}
+}
 
 #define MTLStorageModeManaged_ 1
 #define MTLResourceStorageModeMask_ 0xF0
@@ -86,9 +96,21 @@ static void LogBig(const char *what, NSUInteger len)
 }
 
 static void *DevNewBufferLen(id s, SEL c, NSUInteger len, MTLResourceOptions o)
-{ LogBig("buffer", len); gBufCount++; gBufBytes += len; return ((void * (*)(id, SEL, NSUInteger, MTLResourceOptions))sBufLen)(s, c, len, FixOptions(o)); }
+{
+    LogBig("buffer", len); gBufCount++; gBufBytes += len;
+    uint64_t start = mach_absolute_time();
+    void *b = ((void * (*)(id, SEL, NSUInteger, MTLResourceOptions))sBufLen)(s, c, len, FixOptions(o));
+    NoteBufTime(start);
+    return b;
+}
 static void *DevNewBufferBytes(id s, SEL c, const void *p, NSUInteger len, MTLResourceOptions o)
-{ gBufCount++; gBufBytes += len; return ((void * (*)(id, SEL, const void *, NSUInteger, MTLResourceOptions))sBufBytes)(s, c, p, len, FixOptions(o)); }
+{
+    gBufCount++; gBufBytes += len;
+    uint64_t start = mach_absolute_time();
+    void *b = ((void * (*)(id, SEL, const void *, NSUInteger, MTLResourceOptions))sBufBytes)(s, c, p, len, FixOptions(o));
+    NoteBufTime(start);
+    return b;
+}
 static void *DevNewBufferNoCopy(id s, SEL c, void *p, NSUInteger len, MTLResourceOptions o, id dealloc)
 { return ((void * (*)(id, SEL, void *, NSUInteger, MTLResourceOptions, id))sBufNoCopy)(s, c, p, len, FixOptions(o), dealloc); }
 static void *HeapNewBuffer(id s, SEL c, NSUInteger len, MTLResourceOptions o)
@@ -302,8 +324,13 @@ static void StartFootprintLog(void)
         task_vm_info_data_t vm;
         mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
         if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &n) == KERN_SUCCESS)
-            SHIM_LOG("mem: footprint %llu MB | dev buffers %llu (%llu MB) | textures %llu (%llu MB dev-alloc)",
-                     vm.phys_footprint >> 20, gBufCount, gBufBytes >> 20, gTexCount, gTexBytes >> 20);
+        {
+            static double toMs;
+            if (!toMs) { mach_timebase_info_data_t tb; mach_timebase_info(&tb); toMs = (double)tb.numer / tb.denom / 1e6; }
+            SHIM_LOG("mem: footprint %llu MB | dev buffers %llu (%llu MB) | textures %llu (%llu MB dev-alloc) | buffer creation %.1f ms, slowest %.2f ms",
+                     vm.phys_footprint >> 20, gBufCount, gBufBytes >> 20, gTexCount, gTexBytes >> 20,
+                     atomic_exchange(&gBufTicks, 0) * toMs, atomic_exchange(&gBufSlowest, 0) * toMs);
+        }
     });
     dispatch_resume(t);
     static dispatch_source_t keep;
