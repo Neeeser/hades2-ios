@@ -10,15 +10,16 @@ source "${0:A:h}/env.sh"
 hades_require HADES_DEVICE HADES_BUNDLE_ID
 cd "$HADES_ROOT"
 APP=build/DerivedData/Build/Products/Debug-iphoneos/HadesII.app
-ENV='{}'; INSTALL=1; ARGS=()
+ENV=(); INSTALL=1; ARGS=()
 while (( $# )); do
   case $1 in
-    --hud) ENV='{"MTL_HUD_ENABLED":"1"}' ;;
+    --hud) ENV=(--environment-variables '{"MTL_HUD_ENABLED":"1"}') ;;
     --no-install) INSTALL=0 ;;
     --) shift; ARGS=("$@"); break ;;
   esac
   shift
 done
 (( INSTALL )) && xcrun devicectl device install app --device "$HADES_DEVICE" "$APP"
+# devicectl rejects an empty environment ('{}'), so the option is passed only with --hud.
 xcrun devicectl device process launch --device "$HADES_DEVICE" --terminate-existing --console \
-  --environment-variables "$ENV" "$HADES_BUNDLE_ID" -- "${ARGS[@]}"
+  "${ENV[@]}" "$HADES_BUNDLE_ID" -- "${ARGS[@]}"
