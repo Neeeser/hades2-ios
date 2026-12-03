@@ -57,7 +57,7 @@ static void SetButton(int b, BOOL down)
 
 // Two layouts, chosen in Settings (HadesTouchLayout):
 // - "arc" (default): Attack is the large button under the right thumb, with Dash, Special and Cast curving
-//   around it and Interact, Hex and Auto-fire above; Boon Info, Inventory and the Book of Shadows (the
+//   around it and Interact and Hex above; Boon Info, Inventory and the Book of Shadows (the
 //   D-pad's left, right and up) and Pause run along the top. Each button shows an icon plus a badge with the
 //   pad button the game names in its prompts, since prompts use the pad's letters ("A" also advances dialog).
 // - "classic": the Xbox diamond, shoulder buttons in the top corners, and a three-button D-pad.
@@ -179,7 +179,6 @@ static UIColor *Gold(CGFloat a) { return [UIColor colorWithRed:0.886 green:0.761
         { SDL_CONTROLLER_BUTTON_B, "B", "cast", 32, HadesButtonNormal },
         { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, "RB", "interact", 26, HadesButtonContext },
         { SDL_CONTROLLER_AXIS_TRIGGERRIGHT + 100, "RT", "hex", 26, HadesButtonContext },
-        { SDL_CONTROLLER_AXIS_TRIGGERLEFT + 100, "LT", "auto", 22, HadesButtonNormal },
         { SDL_CONTROLLER_BUTTON_LEFTSHOULDER, "LB", "salute", 20, HadesButtonSmall },
         { SDL_CONTROLLER_BUTTON_DPAD_LEFT, "◀", "boons", 20, HadesButtonSmall },
         { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, "▶", "bag", 20, HadesButtonSmall },
@@ -278,7 +277,8 @@ static CGPoint OnArc(CGPoint c, CGFloat r, CGFloat degrees)
         CGFloat top = strip ? in.top / 2 : in.top + 30;
         CGPoint pts[] = {
             c, OnArc(c, 104, 186), OnArc(c, 104, 142), OnArc(c, 104, 97),   // Attack, Dash, Special, Cast
-            OnArc(c, 180, 128), OnArc(c, 184, 86), OnArc(c, 186, 166),        // Interact, Hex, Auto-fire
+            // No Auto-fire (LT): the game ships it off, and Exorcism works holding RT alone.
+            OnArc(c, 180, 128), OnArc(c, 184, 86),                            // Interact, Hex
             // The top-left corner holds the game's own counters (gold, keys), so Salute joins the centre group.
             { W / 2 - 99, top },                                               // Salute
             { W / 2 - 33, top }, { W / 2 + 33, top }, { W / 2 + 99, top },     // Boon Info, Inventory, Book of Shadows
