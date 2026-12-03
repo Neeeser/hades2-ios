@@ -351,7 +351,9 @@ HADES_CATCH_ALL
 - (NSRect)frame { return HadesScreenBoundsLandscape(); }
 - (NSRect)visibleFrame { return HadesScreenBoundsLandscape(); }
 - (CGFloat)backingScaleFactor { return HadesBackingScale(); }
-- (NSString *)localizedName { return UIDevice.currentDevice.name; }
+// The game asks for this every frame (getActiveMonitorIdx). UIDevice.name goes through a system service
+// and was 17% of the main thread's time in stuttering frames; it only ever returns "iPhone" to apps anyway.
+- (NSString *)localizedName { return @"iPhone"; }
 - (NSInteger)maximumFramesPerSecond { return UIScreen.mainScreen.maximumFramesPerSecond; }
 - (NSDictionary *)deviceDescription
 {
