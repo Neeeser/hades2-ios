@@ -22,6 +22,7 @@
 #import <objc/runtime.h>
 #import <stdatomic.h>
 #import "AppKitShim.h"
+#import "UpscaleSize.h"
 
 #pragma mark - Settings
 
@@ -143,10 +144,7 @@ static void LayerSetDrawableSize(CAMetalLayer *self, SEL _cmd, CGSize size)
     gDrawSize = size;
     if (!gUpscale) { ((void (*)(id, SEL, CGSize))sSetDrawableSize)(self, _cmd, size); return; }
     // The real drawable is the screen's pixels for this layer; the game's size is what it draws at.
-    CGFloat screen = UIScreen.mainScreen.scale, factor = screen / HadesBackingScale();
-    CGSize bounds = self.bounds.size;
-    CGSize full = bounds.width > 0 ? CGSizeMake(round(bounds.width * screen), round(bounds.height * screen))
-                                   : CGSizeMake(round(size.width * factor), round(size.height * factor));
+    CGSize full = HadesUpscaleOutputSize(size, self.bounds.size, UIScreen.mainScreen.scale, HadesBackingScale());
     if (size.width >= full.width * 0.98) {
         // Already the screen's size (or more): nothing to upscale.
         objc_setAssociatedObject(self, &kRequestedSize, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

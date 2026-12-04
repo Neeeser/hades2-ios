@@ -130,6 +130,7 @@ Hades II. Pass any of them as launch arguments for one run, e.g. `tools/run.sh -
 | `tools/build_app.sh` | Rebuild and sign only the iOS app |
 | `tools/run.sh [--hud] [--no-install] [-- args]` | Install, launch, and stream the console. `--hud` enables the Metal performance HUD |
 | `tools/touch-preview/build.sh [background.png]` | Build a simulator app that shows the touch controls over a game screenshot, for checking layouts without the game; button presses print as `pad: X down` |
+| `tools/tests/run.sh` | Run the Mac-side unit tests for shim logic |
 | `tools/sync_content.py [--only Shaders] [--dry-run] [--verify]` | Push content incrementally |
 | `tools/pull_logs.sh` | Fetch the last two session logs. They include `perf:` lines (fps, worst frame, memory, thermal state) every 2 s, so a session played untethered can be reviewed later |
 | `tools/last_crash.py` | Fetch and summarise the newest crash report |
